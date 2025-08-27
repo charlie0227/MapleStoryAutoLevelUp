@@ -668,6 +668,10 @@ def click_in_game_window(window_title, coord):
     # game_window = gw.getWindowsWithTitle(window_title)[0]
     # win_left, win_top = game_window.left, game_window.top
 
+    if coord is None:
+        logger.error("coord parameter is None")
+        raise ValueError("coord parameter cannot be None")
+
     # If mac then coord / 2 and y position + 3
     if is_mac():
         coord = (coord[0] // 2, coord[1] // 2 + 10)

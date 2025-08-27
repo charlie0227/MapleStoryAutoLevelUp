@@ -1228,6 +1228,11 @@ class MapleStoryAutoBot:
         logger.info("[channel_change] Start")
 
         window_title = self.capture.window_title
+
+        # Auto resize window to prevent login button detection issues
+        if not is_mac():
+            logger.info("[channel_change] Auto resizing window to ensure proper UI detection")
+            resize_window(window_title, width=1296, height=759)
         ui_coords = self.cfg["ui_coords"]
         click_in_game_window(window_title, ui_coords["menu"])
         time.sleep(1)
@@ -1239,19 +1244,35 @@ class MapleStoryAutoBot:
         time.sleep(1)
 
         loc_login_button = None
-        while loc_login_button is None and not self.is_terminated:
+        retry_count = 0
+        max_retries = 60  # Maximum 60 attempts (180 seconds total)
+        
+        while loc_login_button is None and not self.is_terminated and retry_count < max_retries:
             try:
                 self.img_frame = self.get_img_frame()
                 loc_login_button = self.get_login_button_location()
                 if loc_login_button is None:
-                    logger.info("Waiting for login button to show up...")
+                    retry_count += 1
+                    logger.info(f"Waiting for login button to show up... (attempt {retry_count}/{max_retries})")
+
+                    # Resize window every 5 attempts to ensure proper detection
+                    if retry_count % 5 == 0 and not is_mac():
+                        logger.info("Resizing window to ensure proper login button detection")
+                        resize_window(window_title, width=1296, height=759)
+
             except Exception as e:
-                logger.warning(f"Exception occurred while waiting for login button: {e}")
+                retry_count += 1
+                logger.warning(f"Exception occurred while waiting for login button (attempt {retry_count}): {e}")
                 if not is_mac():
                     resize_window(window_title, width=1296, height=759)
                 logger.info("Retrying login button detection...")
 
-            time.sleep(3)
+            if loc_login_button is None:
+                time.sleep(3)  # Check every 3 second
+
+        if retry_count >= max_retries:
+            logger.error(f"Failed to find login button after {max_retries} attempts. Channel change may have failed.")
+            return  # Exit early if login button is not found
         logger.info(f"login_button button found: {loc_login_button}")
 
         time.sleep(3)  # wait the screen to be brighter
